@@ -1,6 +1,8 @@
-import json
 import os
+import json
 import numpy as np
+
+from itertools import product
 
 
 def compute_intra_trace(feats, labs):
@@ -35,7 +37,7 @@ def compute_intra_trace(feats, labs):
     return intra_trace
 
 
-def compute_inter_centroid(feats, labs):
+def compute_inter_centroid(feats, labs, mode='euclidean'):
     """
     计算以类中心（原型向量）为基础的类间距离矩阵
 
@@ -62,22 +64,25 @@ def compute_inter_centroid(feats, labs):
 
     for i in range(K):
         for j in range(i, K):
-            # 计算类中心之间的欧氏距离
-            d = np.linalg.norm(centroids[i] - centroids[j])
-
-            # 计算类中心之间的余弦距离
-            # dot = np.dot(centroids[i], centroids[j])
-            # norm_i = np.linalg.norm(centroids[i])
-            # norm_j = np.linalg.norm(centroids[j])
-            # if norm_i == 0 or norm_j == 0:
-            #     d = 0.0 if i == j else 1.0
-            # else:
-            #     cosine_sim = dot / (norm_i * norm_j)
-            #     cosine_sim = np.clip(cosine_sim, -1.0, 1.0)
-            #     d = 1.0 - cosine_sim
-
-            # 计算类中心之间的曼哈顿距离
-            # d = np.sum(np.abs(centroids[i] - centroids[j]))
+            if mode == 'euclidean':
+                # 计算类中心之间的欧氏距离
+                d = np.linalg.norm(centroids[i] - centroids[j])
+            elif mode == 'cosine':
+                # 计算类中心之间的余弦距离
+                dot = np.dot(centroids[i], centroids[j])
+                norm_i = np.linalg.norm(centroids[i])
+                norm_j = np.linalg.norm(centroids[j])
+                if norm_i == 0 or norm_j == 0:
+                    d = 0.0 if i == j else 1.0
+                else:
+                    cosine_sim = dot / (norm_i * norm_j)
+                    cosine_sim = np.clip(cosine_sim, -1.0, 1.0)
+                    d = 1.0 - cosine_sim
+            elif mode == 'manhattan':
+                # 计算类中心之间的曼哈顿距离
+                d = np.sum(np.abs(centroids[i] - centroids[j]))
+            else:
+                raise ValueError(f"不支持的 mode 参数: '{mode}'，可选值为 'euclidean', 'cosine', 'manhattan'")
 
             inter_centroid[i, j] = inter_centroid[j, i] = d
 
@@ -135,119 +140,128 @@ def get_dc(D_inter, D_intra, num_classes):
 
 
 if __name__ == '__main__':
-    name_list = []
-    dc_list = []
-    print("---------------- mnist ----------------")
-    dir_dataset = "../datasets/mnist/imbalance/"
-    file_path = os.path.join(dir_dataset, "train", "01", "mnist-train.npz")
-    data = np.load(file_path)
-    feats = data['data'].reshape(data['data'].shape[0], -1)  # mnist 和 fashion-mnist 特征简单直接计算即可
-    labs = data['labels']
-    print("feats    :", feats.shape, feats.dtype)
-    print("labs     :", labs.shape, labs.dtype)
+    mode_list = ['euclidean', 'cosine', 'manhattan']
+    pretrained_list = ['clip', 'dino', 'mae']
 
-    num_classes = 10
-    intra_trace = compute_intra_trace(feats, labs)
-    inter_centroid = compute_inter_centroid(feats, labs)
+    for mode, pretrained in product(mode_list, pretrained_list):
+        print(f'mode={mode}, pretrained={pretrained}')
+        dc_dict = {}
+        # ------------------------------- mnist    -------------------------------
+        print("---------------- mnist ----------------")
+        dir_dataset = "D:\\datasets\\imbalanced-dataset\\mnist\\imbalance\\"
+        file_path = os.path.join(dir_dataset, "train", "01", "mnist-train.npz")
+        data = np.load(file_path)
+        feats = data['data'].reshape(data['data'].shape[0], -1)
+        labs = data['labels']
+        print("feats    :", feats.shape, feats.dtype)
+        print("labs     :", labs.shape, labs.dtype)
 
-    Dc = compute_difficulty(intra_trace, inter_centroid)
-    name_list.append('mnist')
-    dc_list.append(list(Dc))
-    print("Dc : ", list(Dc))
+        intra_trace = compute_intra_trace(feats, labs)
+        inter_centroid = compute_inter_centroid(feats, labs, mode)
+        Dc = compute_difficulty(intra_trace, inter_centroid)
 
-    print("---------------- fashion-mnist ----------------")
-    dir_dataset = "../datasets/fashion-mnist/imbalance/"
-    file_path = os.path.join(dir_dataset, "train", "01", "fashion_mnist-train.npz")
-    data = np.load(file_path)
-    feats = data['data'].reshape(data['data'].shape[0], -1)  # mnist 和 fashion-mnist 特征简单直接计算即可
-    labs = data['labels']
-    print("feats    :", feats.shape, feats.dtype)
-    print("labs     :", labs.shape, labs.dtype)
+        # print("intra_trace : ", list(intra_trace))
+        # print("inter_centroid : ", list(inter_centroid))
+        # print("Dc : ", list(Dc))
+        Dc = [float(item) for item in list(Dc)]
+        dc_dict['mnist'] = Dc
 
-    num_classes = 10
-    intra_trace = compute_intra_trace(feats, labs)
-    inter_centroid = compute_inter_centroid(feats, labs)
+        # ------------------------------- fashion-mnist    -------------------------------
+        print("---------------- fashion-mnist ----------------")
+        dir_dataset = "D:\\datasets\\imbalanced-dataset\\fashion-mnist\\imbalance\\"
+        file_path = os.path.join(dir_dataset, "train", "01", "fashion_mnist-train.npz")
+        data = np.load(file_path)
+        feats = data['data'].reshape(data['data'].shape[0], -1)
+        labs = data['labels']
+        print("feats    :", feats.shape, feats.dtype)
+        print("labs     :", labs.shape, labs.dtype)
 
-    Dc = compute_difficulty(intra_trace, inter_centroid)
-    name_list.append('fashion_mnist')
-    dc_list.append(list(Dc))
-    print("Dc : ", list(Dc))
+        intra_trace = compute_intra_trace(feats, labs)
+        inter_centroid = compute_inter_centroid(feats, labs, mode)
+        Dc = compute_difficulty(intra_trace, inter_centroid)
 
-    print("---------------- cifar-10 ----------------")
-    dir_dataset = "../datasets/cifar-10/imbalance/"
-    file_path = os.path.join(dir_dataset, "dino_features_labels-train.npz")
-    data = np.load(file_path)
-    feats = data['features']
-    labs = data['labels']
-    print("feats    :", feats.shape, feats.dtype)
-    print("labs     :", labs.shape, labs.dtype)
+        # print("intra_trace : ", list(intra_trace))
+        # print("inter_centroid : ", list(inter_centroid))
+        # print("Dc : ", list(Dc))
+        Dc = [float(item) for item in list(Dc)]
+        dc_dict['fashion-mnist'] = Dc
 
-    num_classes = 10
-    intra_trace = compute_intra_trace(feats, labs)
-    inter_centroid = compute_inter_centroid(feats, labs)
+        # ------------------------------- cifar-10    -------------------------------
+        print("---------------- cifar-10 ----------------")
+        file_path = f"./results/{pretrained}_features_cifar-10.npz"
+        data = np.load(file_path)
+        feats = data['features']
+        labs = data['labels']
+        print("feats    :", feats.shape, feats.dtype)
+        print("labs     :", labs.shape, labs.dtype)
 
-    Dc = compute_difficulty(intra_trace, inter_centroid)
-    name_list.append('cifar-10')
-    dc_list.append(list(Dc))
-    print("Dc : ", list(Dc))
+        intra_trace = compute_intra_trace(feats, labs)
+        inter_centroid = compute_inter_centroid(feats, labs, mode)
+        Dc = compute_difficulty(intra_trace, inter_centroid)
 
-    print("---------------- spots-10 ----------------")
-    dir_dataset = "../datasets/spots-10/imbalance/"
-    file_path = os.path.join(dir_dataset, "dino_features_labels-train.npz")
-    data = np.load(file_path)
-    feats = data['features']
-    labs = data['labels']
-    print("feats    :", feats.shape, feats.dtype)
-    print("labs     :", labs.shape, labs.dtype)
+        # print("intra_trace : ", list(intra_trace))
+        # print("inter_centroid : ", list(inter_centroid))
+        # print("Dc : ", list(Dc))
+        Dc = [float(item) for item in list(Dc)]
+        dc_dict['cifar-10'] = Dc
 
-    num_classes = 10
-    intra_trace = compute_intra_trace(feats, labs)
-    inter_centroid = compute_inter_centroid(feats, labs)
+        # ------------------------------- spots-10    -------------------------------
+        print("---------------- spots-10 ----------------")
+        file_path = f"./results/{pretrained}_features_spots-10.npz"
+        data = np.load(file_path)
+        feats = data['features']
+        labs = data['labels']
+        print("feats    :", feats.shape, feats.dtype)
+        print("labs     :", labs.shape, labs.dtype)
 
-    Dc = compute_difficulty(intra_trace, inter_centroid)
-    name_list.append('spots-10')
-    dc_list.append(list(Dc))
-    print("Dc : ", list(Dc))
+        intra_trace = compute_intra_trace(feats, labs)
+        inter_centroid = compute_inter_centroid(feats, labs, mode)
+        Dc = compute_difficulty(intra_trace, inter_centroid)
 
-    print("---------------- caltech-101 ----------------")
-    dir_dataset = "../datasets/caltech-101/imbalance/"
-    file_path = os.path.join(dir_dataset, "dino_features_labels-train.npz")
-    data = np.load(file_path)
-    feats = data['features']
-    labs = data['labels']
-    print("feats    :", feats.shape, feats.dtype)
-    print("labs     :", labs.shape, labs.dtype)
+        # print("intra_trace : ", list(intra_trace))
+        # print("inter_centroid : ", list(inter_centroid))
+        # print("Dc : ", list(Dc))
+        Dc = [float(item) for item in list(Dc)]
+        dc_dict['spots-10'] = Dc
 
-    num_classes = 101
-    intra_trace = compute_intra_trace(feats, labs)
-    inter_centroid = compute_inter_centroid(feats, labs)
+        # ------------------------------- caltech-101 -------------------------------
+        print("---------------- caltech-101 ----------------")
+        file_path = f"./results/{pretrained}_features_caltech-101.npz"
+        data = np.load(file_path)
+        feats = data['features']
+        labs = data['labels']
+        print("feats    :", feats.shape, feats.dtype)
+        print("labs     :", labs.shape, labs.dtype)
 
-    Dc = compute_difficulty(intra_trace, inter_centroid)
-    name_list.append('caltech-101')
-    dc_list.append(list(Dc))
-    print("Dc : ", list(Dc))
+        intra_trace = compute_intra_trace(feats, labs)
+        inter_centroid = compute_inter_centroid(feats, labs, mode)
+        Dc = compute_difficulty(intra_trace, inter_centroid)
 
-    print("---------------- caltech-256 ----------------")
-    dir_dataset = "../datasets/caltech-256/imbalance/"
-    file_path = os.path.join(dir_dataset, "dino_features_labels-train.npz")
-    data = np.load(file_path)
-    feats = data['features']
-    labs = data['labels']
-    print("feats    :", feats.shape, feats.dtype)
-    print("labs     :", labs.shape, labs.dtype)
+        # print("intra_trace : ", list(intra_trace))
+        # print("inter_centroid : ", list(inter_centroid))
+        # print("Dc : ", list(Dc))
+        Dc = [float(item) for item in list(Dc)]
+        dc_dict['caltech-101'] = Dc
 
-    num_classes = 256
-    intra_trace = compute_intra_trace(feats, labs)
-    inter_centroid = compute_inter_centroid(feats, labs)
+        # ------------------------------- caltech-256 -------------------------------
+        print("---------------- caltech-256 ----------------")
+        file_path = f"./results/{pretrained}_features_caltech-256.npz"
+        data = np.load(file_path)
+        feats = data['features']
+        labs = data['labels']
+        print("feats    :", feats.shape, feats.dtype)
+        print("labs     :", labs.shape, labs.dtype)
 
-    Dc = compute_difficulty(intra_trace, inter_centroid)
-    name_list.append('caltech-256')
-    dc_list.append(list(Dc))
-    print("Dc : ", list(Dc))
+        intra_trace = compute_intra_trace(feats, labs)
+        inter_centroid = compute_inter_centroid(feats, labs, mode)
+        Dc = compute_difficulty(intra_trace, inter_centroid)
 
-    # 存储 Dc JSON 字典
-    result_dict = {k: [float(x) for x in v] for k, v in zip(name_list, dc_list)}
+        # print("intra_trace : ", list(intra_trace))
+        # print("inter_centroid : ", list(inter_centroid))
+        # print("Dc : ", list(Dc))
+        Dc = [float(item) for item in list(Dc)]
+        dc_dict['caltech-256'] = Dc
 
-    # 保存为 JSON 文件
-    with open("../datasets/Dc_dino.json", "w", encoding="utf-8") as f:
-        json.dump(result_dict, f, ensure_ascii=False, indent=4)
+        # 保存为 JSON 文件
+        with open(f"./config/dc_{pretrained}_{mode}.json", "w", encoding="utf-8") as f:
+            json.dump(dc_dict, f, ensure_ascii=False)
