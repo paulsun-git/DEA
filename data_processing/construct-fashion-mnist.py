@@ -1,17 +1,19 @@
 import os
-
-import torchvision.transforms as transforms
-from collections import Counter
-import numpy as np
 import torchvision
 
+import numpy as np
+import matplotlib.pyplot as plt
+import torchvision.transforms as transforms
 
-dir_dataset = "../datasets/fashion-mnist/"
+from collections import Counter
 
-# 加载数据集
+
+dir_dataset = "D:\\datasets\\imbalanced-dataset\\fashion-mnist\\"
+
+# 加载原始数据集
 transform = transforms.Compose([transforms.ToTensor()])
-train_dataset = torchvision.datasets.FashionMNIST(root=dir_dataset, train=True, download=True, transform=transform)
-test_dataset = torchvision.datasets.FashionMNIST(root=dir_dataset, train=False, download=True, transform=transform)
+train_dataset = torchvision.datasets.FashionMNIST(root=dir_dataset, train=True, download=False, transform=transform)
+test_dataset = torchvision.datasets.FashionMNIST(root=dir_dataset, train=False, download=False, transform=transform)
 
 len_train_dataset = len(train_dataset)
 len_test_dataset = len(test_dataset)
@@ -58,10 +60,56 @@ print("count of labels_test", labels_counts_dict_test)
 print("-----------------------------------------------------------------")
 
 
-# 标签转换，按照训练数据样本数从大到小排序，新标签编号 0-class_num
+def visualize_sample(samples, labels, num_r, num_c):
+    fig, axes = plt.subplots(num_r, num_c, figsize=(num_c * 2, num_r * 2))
+    for i in range(num_r):
+        for j in range(num_c):
+            idx = i * num_c + j
+            img = samples[idx]
+            label = labels[idx]
+            channels, H, W = img.shape
+            if channels == 3:
+                img_disp = np.transpose(img, (1, 2, 0))
+                axes[i, j].imshow(img_disp)
+            elif channels == 1:
+                img_disp = img.squeeze(0)
+                axes[i, j].imshow(img_disp, cmap='gray')
+            else:
+                img_disp = np.transpose(img, (1, 2, 0))
+                axes[i, j].imshow(img_disp)
+            axes[i, j].set_title(f'Label: {label}')
+            axes[i, j].axis('off')
+
+    plt.tight_layout()
+    plt.show()
+
+
+# 每个类别选取一定数量样本进行可视化展示
+num_classes = len(labels_counts_dict_train)
+class_choice = [i for i in range(num_classes)]
+samples_show = 5
+
+# 根据 class_choice 在 data_train 和 labels_train 中挑选样本
+samples_list = []
+labels_list = []
+for cls in class_choice:
+    cls_indices = np.where(labels_train == cls)[0]
+    # 如果该类样本数少于samples_show，则取全部
+    n_pick = min(samples_show, len(cls_indices))
+    picked_indices = cls_indices[:n_pick]
+    samples_list.append(data_train[picked_indices])
+    labels_list.append(labels_train[picked_indices])
+
+samples_vis = np.concatenate(samples_list, axis=0)
+labels_vis = np.concatenate(labels_list, axis=0)
+num_r = len(class_choice)
+num_c = samples_show
+visualize_sample(samples_vis, labels_vis, num_r, num_c)
+
+
 def reorder_labels(labels_train, labels_test):
     """
-    根据训练集中各类别样本数量重新排序标签
+    标签转换，按照训练数据样本数从大到小排序，新标签编号从 0 递增
 
     参数:
     labels_train: 训练集标签
@@ -106,7 +154,6 @@ labels_train = labels_train_new
 labels_test = labels_test_new
 
 
-# 采样获取验证集
 def split_val_like_test(data_train, labels_train, data_test, labels_test, random_state=925):
     """
     从训练集中不放回地抽取与测试集类别分布一致的验证集。
@@ -178,20 +225,20 @@ print("count of labels_test", dict(Counter(labels_test)))
 print("count of labels_val", dict(Counter(labels_val)))
 print("-----------------------------------------------------------------")
 
-dir_save = os.path.join(dir_dataset, "standard", "train", "01")
-if not os.path.exists(dir_save):
-    os.makedirs(dir_save)
-np.savez_compressed(os.path.join(dir_save, "fashion_mnist-train.npz"), data=data_train, labels=labels_train)
-dir_save = os.path.join(dir_dataset, "standard", "test", "01")
-if not os.path.exists(dir_save):
-    os.makedirs(dir_save)
-np.savez_compressed(os.path.join(dir_save, "fashion_mnist-test.npz"), data=data_test, labels=labels_test)
-dir_save = os.path.join(dir_dataset, "standard", "val", "01")
-if not os.path.exists(dir_save):
-    os.makedirs(dir_save)
-np.savez_compressed(os.path.join(dir_save, "fashion_mnist-val.npz"), data=data_val, labels=labels_val)
+# dir_save = os.path.join(dir_dataset, "standard", "train", "01")
+# if not os.path.exists(dir_save):
+#     os.makedirs(dir_save)
+# np.savez_compressed(os.path.join(dir_save, "fashion_mnist-train.npz"), data=data_train, labels=labels_train)
+# dir_save = os.path.join(dir_dataset, "standard", "test", "01")
+# if not os.path.exists(dir_save):
+#     os.makedirs(dir_save)
+# np.savez_compressed(os.path.join(dir_save, "fashion_mnist-test.npz"), data=data_test, labels=labels_test)
+# dir_save = os.path.join(dir_dataset, "standard", "val", "01")
+# if not os.path.exists(dir_save):
+#     os.makedirs(dir_save)
+# np.savez_compressed(os.path.join(dir_save, "fashion_mnist-val.npz"), data=data_val, labels=labels_val)
+
 # 设置类别采样率，构建不平衡训练集
-num_classes = len(np.unique(labels_train))
 rate = list(np.exp(-3 * np.sqrt(np.array([np.linspace(0, 2, num_classes).tolist()])))[0])
 
 
@@ -261,3 +308,20 @@ dir_save = os.path.join(dir_dataset, "imbalance", "val", "01")
 if not os.path.exists(dir_save):
     os.makedirs(dir_save)
 np.savez_compressed(os.path.join(dir_save, "fashion_mnist-val.npz"), data=data_val, labels=labels_val)
+
+# 根据 class_choice 在 data_train 和 labels_train 中挑选样本
+samples_list = []
+labels_list = []
+for cls in class_choice:
+    cls_indices = np.where(labels_train == cls)[0]
+    # 如果该类样本数少于samples_show，则取全部
+    n_pick = min(samples_show, len(cls_indices))
+    picked_indices = cls_indices[:n_pick]
+    samples_list.append(data_train[picked_indices])
+    labels_list.append(labels_train[picked_indices])
+
+samples_vis = np.concatenate(samples_list, axis=0)
+labels_vis = np.concatenate(labels_list, axis=0)
+num_r = len(class_choice)
+num_c = samples_show
+visualize_sample(samples_vis, labels_vis, num_r, num_c)
