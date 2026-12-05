@@ -1,14 +1,16 @@
-import gzip
 import os
+import gzip
 import struct
-from array import array
-from collections import Counter
 
 import numpy as np
 
-dir_dataset = "../datasets/spots-10/SPOTS-10-main/"
-dir_results = "../datasets/spots-10/"
+from array import array
+from collections import Counter
+from matplotlib import pyplot as plt
 
+
+dir_dataset = "D:\\datasets\\imbalanced-dataset\\spots-10\\SPOTS-10-main\\"
+dir_results = "D:\\datasets\\imbalanced-dataset\\spots-10\\"
 
 # 加载数据集
 labels_path = os.path.join(dir_dataset, "dataset", f'train-labels-idx1-ubyte.gz')
@@ -78,10 +80,56 @@ print("count of labels_test", labels_counts_dict_test)
 print("-----------------------------------------------------------------")
 
 
-# 标签转换，按照训练数据样本数从大到小排序，新标签编号 0-class_num
+def visualize_sample(samples, labels, num_r, num_c):
+    fig, axes = plt.subplots(num_r, num_c, figsize=(num_c * 2, num_r * 2))
+    for i in range(num_r):
+        for j in range(num_c):
+            idx = i * num_c + j
+            img = samples[idx]
+            label = labels[idx]
+            channels, H, W = img.shape
+            if channels == 3:
+                img_disp = np.transpose(img, (1, 2, 0))
+                axes[i, j].imshow(img_disp)
+            elif channels == 1:
+                img_disp = img.squeeze(0)
+                axes[i, j].imshow(img_disp, cmap='gray')
+            else:
+                img_disp = np.transpose(img, (1, 2, 0))
+                axes[i, j].imshow(img_disp)
+            axes[i, j].set_title(f'Label: {label}')
+            axes[i, j].axis('off')
+
+    plt.tight_layout()
+    plt.show()
+
+
+# 每个类别选取一定数量样本进行可视化展示
+num_classes = len(labels_counts_dict_train)
+class_choice = [i for i in range(num_classes)]
+samples_show = 5
+
+# 根据 class_choice 在 data_train 和 labels_train 中挑选样本
+samples_list = []
+labels_list = []
+for cls in class_choice:
+    cls_indices = np.where(labels_train == cls)[0]
+    # 如果该类样本数少于 samples_show，则取全部
+    n_pick = min(samples_show, len(cls_indices))
+    picked_indices = cls_indices[:n_pick]
+    samples_list.append(data_train[picked_indices])
+    labels_list.append(labels_train[picked_indices])
+
+samples_vis = np.concatenate(samples_list, axis=0)
+labels_vis = np.concatenate(labels_list, axis=0)
+num_r = len(class_choice)
+num_c = samples_show
+visualize_sample(samples_vis, labels_vis, num_r, num_c)
+
+
 def reorder_labels(labels_train, labels_test):
     """
-    根据训练集中各类别样本数量重新排序标签
+    根标签转换，按照训练数据样本数从大到小排序，新标签编号从 0 开始
 
     参数:
     labels_train: 训练集标签
@@ -126,7 +174,6 @@ labels_train = labels_train_new
 labels_test = labels_test_new
 
 
-# 采样获取验证集
 def split_val_like_test(data_train, labels_train, data_test, labels_test, random_state=925):
     """
     从训练集中不放回地抽取与测试集类别分布一致的验证集。
@@ -198,20 +245,20 @@ print("count of labels_test", dict(Counter(labels_test)))
 print("count of labels_val", dict(Counter(labels_val)))
 print("-----------------------------------------------------------------")
 
-dir_save = os.path.join(dir_results, "standard", "train", "01")
-if not os.path.exists(dir_save):
-    os.makedirs(dir_save)
-np.savez_compressed(os.path.join(dir_save, "spots_10-train.npz"), data=data_train, labels=labels_train)
-dir_save = os.path.join(dir_results, "standard", "test", "01")
-if not os.path.exists(dir_save):
-    os.makedirs(dir_save)
-np.savez_compressed(os.path.join(dir_save, "spots_10-test.npz"), data=data_test, labels=labels_test)
-dir_save = os.path.join(dir_results, "standard", "val", "01")
-if not os.path.exists(dir_save):
-    os.makedirs(dir_save)
-np.savez_compressed(os.path.join(dir_save, "spots_10-val.npz"), data=data_val, labels=labels_val)
+# dir_save = os.path.join(dir_results, "standard", "train", "01")
+# if not os.path.exists(dir_save):
+#     os.makedirs(dir_save)
+# np.savez_compressed(os.path.join(dir_save, "spots_10-train.npz"), data=data_train, labels=labels_train)
+# dir_save = os.path.join(dir_results, "standard", "test", "01")
+# if not os.path.exists(dir_save):
+#     os.makedirs(dir_save)
+# np.savez_compressed(os.path.join(dir_save, "spots_10-test.npz"), data=data_test, labels=labels_test)
+# dir_save = os.path.join(dir_results, "standard", "val", "01")
+# if not os.path.exists(dir_save):
+#     os.makedirs(dir_save)
+# np.savez_compressed(os.path.join(dir_save, "spots_10-val.npz"), data=data_val, labels=labels_val)
+
 # 设置类别采样率，构建不平衡训练集
-num_classes = len(np.unique(labels_train))
 rate = list(np.exp(-3 * np.sqrt(np.array([np.linspace(0, 2, num_classes).tolist()])))[0])
 
 
@@ -242,7 +289,7 @@ def sample_by_rate(data_train, labels_train, rate, random_state=925):
         cls_idx = np.where(labels_train == cls_id)[0]
         n_cls = len(cls_idx)
         if n_cls == 0:
-            raise ValueError(f"训练集中不存在类别 {cls_id}")          # 训练集里没有这一类，报错
+            raise ValueError(f"训练集中不存在类别 {cls_id}")
         # 计算要采的样本数，至少为 1 如果 rate>0
         n_pick = max(1, int(np.round(r * n_cls))) if r > 0 else 0
         n_pick = min(n_pick, n_cls)   # 防止舍入后越界
@@ -281,3 +328,20 @@ dir_save = os.path.join(dir_results, "imbalance", "val", "01")
 if not os.path.exists(dir_save):
     os.makedirs(dir_save)
 np.savez_compressed(os.path.join(dir_save, "spots_10-val.npz"), data=data_val, labels=labels_val)
+
+# 根据 class_choice 在 data_train 和 labels_train 中挑选样本
+samples_list = []
+labels_list = []
+for cls in class_choice:
+    cls_indices = np.where(labels_train == cls)[0]
+    # 如果该类样本数少于samples_show，则取全部
+    n_pick = min(samples_show, len(cls_indices))
+    picked_indices = cls_indices[:n_pick]
+    samples_list.append(data_train[picked_indices])
+    labels_list.append(labels_train[picked_indices])
+
+samples_vis = np.concatenate(samples_list, axis=0)
+labels_vis = np.concatenate(labels_list, axis=0)
+num_r = len(class_choice)
+num_c = samples_show
+visualize_sample(samples_vis, labels_vis, num_r, num_c)
