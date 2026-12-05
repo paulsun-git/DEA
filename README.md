@@ -1,10 +1,10 @@
-# Dynamic Evidence Adjustment (DEA)
+# Dynamic Evidence Debiasing (DED)
 ## Introduction
-Dynamic Evidence Adjustment (DEA) is proposed to address the uncertainty quantification issue of Evidential Deep Learning (EDL) on imbalanced datasets. EDL is a widely used paradigm for uncertainty quantification with minimal computational overhead, but it performs poorly on imbalanced data, where minority classes (with fewer samples) suffer from unstable optimization and abnormally high uncertainty even for correctly classified samples, leading to the Reliable Uncertainty Quantification for Imbalanced Data (RUQID) problem.
+Dynamic Evidence Debiasing (DED) is proposed to address the uncertainty quantification issue of Evidential Deep Learning (EDL) on imbalanced datasets. EDL is a widely used paradigm for uncertainty quantification with minimal computational overhead, but it performs poorly on imbalanced data, where minority classes (with fewer samples) suffer from unstable optimization and abnormally high uncertainty even for correctly classified samples, leading to the Reliable Uncertainty Quantification for Imbalanced Data (RUQID) problem.
 
-To solve this problem, DEA integrates two key components: the Adaptive Weight Adjustment (AWA) module dynamically balances the model’s optimization across classes by capturing data-based and evidence-based biases, while the Evidence-guided Memory Calibration Module (ECM) maintains class-specific evidence distributions to calibrate uncertainty, ensuring reliable results for all classes especially minorities. The schematic diagram of the core process of the project is as follows:
+To solve this problem, DED integrates two key components: the Adaptive Weight Adjustment (AWA) module dynamically balances the model’s optimization across classes by capturing data-based and evidence-based biases, while the Evidence-guided Memory Calibration (EMC) module maintains class-specific evidence distributions to calibrate uncertainty, ensuring reliable results for all classes especially minorities. The schematic diagram of the core process of the project is as follows:
 
-![The framework of Dynamic Evidence Adjustment (DEA)](results/DEA.png)
+![The framework of Dynamic Evidence Debiasing (DED)](results/DED.png)
 
 ## Dataset
 The following six real-world datasets were used to construct imbalanced data in the experiment:
@@ -34,15 +34,14 @@ DEA/                                     # Project root directory
 │   ├── pre-training-[model_name].py     # Extract image features using frozen pre-trained models
 │   ├── count-train.py                   # Count sample numbers per class in training set
 │   └── dc.py                            # Calculate inherent classification difficulty (dc)
-├── datasets/                            # Dataset storage directory
-│   ├── [dataset_name]/                  # Raw & processed datasets
-│   ├── count_train.json                 # Class-wise sample counts of training data
-│   └── Dc_[model_name].json             # Precomputed inherent classification difficulty scores
+├── config/                              # Dataset storage directory
+│   ├── eta.json                         # Class-wise sample counts of training data
+│   └── dc_[model_name]_[distance].json  # Precomputed inherent classification difficulty scores
 ├── metrics/                             # Evaluation metrics scripts
-│   ├── acc_auprc.py                     # Compute classification accuracy and AU-PRC
-│   ├── ece_class.py                     # Calculate class-wise Expected Calibration Error (ECE)
-│   ├── ece_overall.py                   # Calculate overall model Expected Calibration Error (ECE)
-│   └── ood_auprc_auroc.py               # Evaluate OOD detection: AU-ROC & AU-PRC
+│   ├── Acc.py                           # Compute classification accuracy
+│   ├── ID_ECE_Brier.py                  # Calculate class-wise Expected Calibration Error (ECE) and Brier score
+│   ├── ID_PRC_ROC.py                    # Calculate class-wise AUC-PRC and AUC-ROC
+│   └── OOD_PRC_ROC.py                   # Evaluate OOD detection: AUC-ROC and AUC-PRC
 ├── results/                             # Experimental results & inference outputs
 ├── requirements.txt                     # Project dependencies and environment configuration
 ├── dataset_reader.py                    # Dataset loading module
