@@ -1,14 +1,15 @@
 import os
-
 import cv2
+
+import numpy as np
+
+from tqdm import tqdm
 from collections import Counter
 from sklearn.model_selection import train_test_split
-import numpy as np
-from sklearn.utils import resample
-from tqdm import tqdm
 
-dir_dataset = "../datasets/caltech-256/"
-dir_results = "../datasets/caltech-256/"
+
+dir_dataset = "D:\\datasets\\imbalanced-dataset\\caltech-256\\"
+dir_results = "D:\\datasets\\imbalanced-dataset\\caltech-256\\"
 
 list_cls = []   # 类别名（相对根目录的路径）
 list_cnt = []   # 对应目录下的文件个数
@@ -84,7 +85,7 @@ def split_val_and_test(data_all, labels_all, random_state=925):
     return data_train, labels_train, data_test, labels_test, data_val, labels_val
 
 
-# 逐类别处理数据
+# 限于设备内存不足，逐类别处理并保存数据
 for i, name in enumerate(class_name):
     print(f"当前处理的类[{i}]：", name)
     data, labels = [], []
@@ -133,6 +134,3 @@ for i, name in enumerate(class_name):
     if not os.path.exists(dir_save):
         os.makedirs(dir_save)
     np.savez_compressed(os.path.join(dir_save, f"class{i}-val.npz"), data=data_val, labels=labels_val)
-
-
-
