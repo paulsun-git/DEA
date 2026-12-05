@@ -1,13 +1,15 @@
 import os
-
-import torchvision.transforms as transforms
-from collections import Counter
-from sklearn.model_selection import train_test_split
-import numpy as np
 import torchvision
 
+import numpy as np
+import torchvision.transforms as transforms
 
-dir_dataset = "../datasets/caltech-101/"
+from collections import Counter
+from matplotlib import pyplot as plt
+from sklearn.model_selection import train_test_split
+
+
+dir_dataset = "D:\\datasets\\imbalanced-dataset\\caltech-101\\"
 
 # 加载数据集
 transform = transforms.Compose([transforms.Resize((224, 224)),
@@ -42,6 +44,53 @@ print("数据详细信息：")
 print("range of data_all", np.min(data_all), np.max(data_all))
 print("count of labels_all", labels_counts_dict_all)
 print("-----------------------------------------------------------------")
+
+
+def visualize_sample(samples, labels, num_r, num_c):
+    fig, axes = plt.subplots(num_r, num_c, figsize=(num_c * 2, num_r * 2))
+    for i in range(num_r):
+        for j in range(num_c):
+            idx = i * num_c + j
+            img = samples[idx]
+            label = labels[idx]
+            channels, H, W = img.shape
+            if channels == 3:
+                img_disp = np.transpose(img, (1, 2, 0))
+                axes[i, j].imshow(img_disp)
+            elif channels == 1:
+                img_disp = img.squeeze(0)
+                axes[i, j].imshow(img_disp, cmap='gray')
+            else:
+                img_disp = np.transpose(img, (1, 2, 0))
+                axes[i, j].imshow(img_disp)
+            axes[i, j].set_title(f'Label: {label}')
+            axes[i, j].axis('off')
+
+    plt.tight_layout()
+    plt.show()
+
+
+# 每个类别选取一定数量样本进行可视化展示
+num_classes = 101
+class_choice = [i for i in range(num_classes)]
+samples_show = 5
+
+# 根据class_choice在data_train和labels_train中挑选样本
+samples_list = []
+labels_list = []
+for cls in class_choice:
+    cls_indices = np.where(labels_all == cls)[0]
+    # 如果该类样本数少于samples_show，则取全部
+    n_pick = min(samples_show, len(cls_indices))
+    picked_indices = cls_indices[:n_pick]
+    samples_list.append(data_all[picked_indices])
+    labels_list.append(labels_all[picked_indices])
+
+samples_vis = np.concatenate(samples_list, axis=0)
+labels_vis = np.concatenate(labels_list, axis=0)
+num_r = len(class_choice)
+num_c = samples_show
+visualize_sample(samples_vis, labels_vis, num_r, num_c)
 
 
 # 标签转换，按照训练数据样本数从大到小排序，新标签编号 0-class_num
@@ -146,4 +195,22 @@ dir_save = os.path.join(dir_dataset, "imbalance", "val", "01")
 if not os.path.exists(dir_save):
     os.makedirs(dir_save)
 np.savez_compressed(os.path.join(dir_save, "caltech_101-val.npz"), data=data_val, labels=labels_val)
+
+# 根据 class_choice 在 data_train 和 labels_train 中挑选样本
+samples_list = []
+labels_list = []
+for cls in class_choice:
+    cls_indices = np.where(labels_train == cls)[0]
+    # 如果该类样本数少于samples_show，则取全部
+    n_pick = min(samples_show, len(cls_indices))
+    picked_indices = cls_indices[:n_pick]
+    samples_list.append(data_train[picked_indices])
+    labels_list.append(labels_train[picked_indices])
+
+samples_vis = np.concatenate(samples_list, axis=0)
+labels_vis = np.concatenate(labels_list, axis=0)
+num_r = len(class_choice)
+num_c = samples_show
+visualize_sample(samples_vis, labels_vis, num_r, num_c)
+
 
