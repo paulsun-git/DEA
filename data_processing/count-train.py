@@ -121,5 +121,5 @@ if __name__ == '__main__':
     result_dict = {k: [int(x) for x in v] for k, v in zip(name_list, count_list)}
 
     # 保存为 JSON 文件
-    with open("../datasets/count_train.json", "w", encoding="utf-8") as f:
+    with open("../config/eta.json", "w", encoding="utf-8") as f:
         json.dump(result_dict, f, ensure_ascii=False, indent=4)
